@@ -1,12 +1,6 @@
+import os
 import ollama
 from .git import Commit
-
-
-def latest_model() -> str:
-    models = ollama.list().models
-    if not models:
-        raise RuntimeError("Nenhum modelo encontrado. Baixe um com: ollama pull llama3.2")
-    return sorted(models, key=lambda m: m.modified_at, reverse=True)[0].model
 
 _PROMPT_TEMPLATE = """\
 Você é um assistente que gera resumos de trabalho a partir de commits git.
@@ -20,14 +14,60 @@ Seja objetivo, agrupe tarefas relacionadas e destaque o que foi mais relevante. 
 Use tópicos (bullet points). Não mencione hashes de commit."""
 
 
-def summarize(commits: list[Commit], date: str, model: str = "llama3") -> str:
+def latest_model() -> str:
+    models = ollama.list().models
+    if not models:
+        raise RuntimeError("Nenhum modelo encontrado. Baixe um com: ollama pull llama3.2")
+    return sorted(models, key=lambda m: m.modified_at, reverse=True)[0].model
+
+
+def _build_prompt(commits: list[Commit], date: str) -> str:
     commits_text = "\n\n".join(
         f"- {c.message}\n  Arquivos: {', '.join(c.files) if c.files else 'nenhum'}"
         for c in commits
     )
-    prompt = _PROMPT_TEMPLATE.format(date=date, commits_text=commits_text)
-    response = ollama.chat(
+    return _PROMPT_TEMPLATE.format(date=date, commits_text=commits_text)
+
+
+def _summarize_ollama(prompt: str, model: str) -> str:
+    response = ollama.chat(model=model, messages=[{"role": "user", "content": prompt}])
+    return response["message"]["content"]
+
+
+def _summarize_openai(prompt: str, model: str) -> str:
+    from openai import OpenAI
+    api_key = os.environ.get("OPENAI_API_KEY")
+    if not api_key:
+        raise RuntimeError("Defina a variável de ambiente OPENAI_API_KEY")
+    client = OpenAI(api_key=api_key)
+    response = client.chat.completions.create(
         model=model,
         messages=[{"role": "user", "content": prompt}],
     )
-    return response["message"]["content"]
+    return response.choices[0].message.content
+
+
+def _summarize_gemini(prompt: str, model: str) -> str:
+    import google.generativeai as genai
+    api_key = os.environ.get("GEMINI_API_KEY")
+    if not api_key:
+        raise RuntimeError("Defina a variável de ambiente GEMINI_API_KEY")
+    genai.configure(api_key=api_key)
+    response = genai.GenerativeModel(model).generate_content(prompt)
+    return response.text
+
+
+_BACKENDS = {
+    "ollama": (_summarize_ollama, "llama3.2:1b"),
+    "openai": (_summarize_openai, "gpt-4o-mini"),
+    "gemini": (_summarize_gemini, "gemini-1.5-flash"),
+}
+
+
+def summarize(commits: list[Commit], date: str, backend: str = "ollama", model: str | None = None) -> str:
+    if backend not in _BACKENDS:
+        raise ValueError(f"Backend inválido: {backend}. Opções: {', '.join(_BACKENDS)}")
+    fn, default_model = _BACKENDS[backend]
+    if backend == "ollama" and model is None:
+        model = latest_model()
+    return fn(_build_prompt(commits, date), model or default_model)
