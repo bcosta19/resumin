@@ -1,6 +1,13 @@
 import ollama
 from .git import Commit
 
+
+def latest_model() -> str:
+    models = ollama.list().models
+    if not models:
+        raise RuntimeError("Nenhum modelo encontrado. Baixe um com: ollama pull llama3.2")
+    return sorted(models, key=lambda m: m.modified_at, reverse=True)[0].model
+
 _PROMPT_TEMPLATE = """\
 Você é um assistente que gera resumos de trabalho a partir de commits git.
 

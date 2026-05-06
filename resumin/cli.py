@@ -4,7 +4,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from .git import get_commits
-from .llm import summarize
+from .llm import summarize, latest_model
 
 
 def resolve_date(args: argparse.Namespace) -> str:
@@ -21,7 +21,7 @@ def main() -> None:
     group.add_argument("--today", action="store_true", default=True, help="Commits de hoje (padrão)")
     group.add_argument("--yesterday", action="store_true", help="Commits de ontem")
     group.add_argument("--date", metavar="YYYY-MM-DD", help="Data específica")
-    parser.add_argument("--model", default="llama3", help="Modelo Ollama (padrão: llama3)")
+    parser.add_argument("--model", default=None, help="Modelo Ollama (padrão: mais recente instalado)")
     args = parser.parse_args()
 
     target_date = resolve_date(args)
@@ -37,7 +37,14 @@ def main() -> None:
     print(f"Encontrados {len(commits)} commit(s) em {target_date}. Gerando resumo...")
 
     try:
-        summary = summarize(commits, date=target_date, model=args.model)
+        model = args.model or latest_model()
+    except Exception as e:
+        sys.exit(f"Erro ao detectar modelo Ollama: {e}")
+
+    print(f"Usando modelo: {model}")
+
+    try:
+        summary = summarize(commits, date=target_date, model=model)
     except Exception as e:
         sys.exit(f"Erro ao chamar Ollama: {e}\nVerifique se o Ollama está rodando: ollama serve")
 
