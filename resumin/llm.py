@@ -21,12 +21,40 @@ def latest_model() -> str:
     return sorted(models, key=lambda m: m.modified_at, reverse=True)[0].model
 
 
+def _module_summary(files: list[str]) -> str:
+    """Collapse file list into top-level modules to reduce token noise."""
+    if not files:
+        return "no files"
+    from collections import Counter
+    from pathlib import PurePosixPath
+    dirs: Counter = Counter()
+    roots: list[str] = []
+    for f in files:
+        parts = PurePosixPath(f).parts
+        if len(parts) > 1:
+            dirs[parts[0]] += 1
+        else:
+            roots.append(f)
+    parts_list = [f"{d}/ ({n})" for d, n in dirs.most_common()]
+    parts_list += roots
+    return ", ".join(parts_list)
+
+
 def _build_prompt(commits: list[Commit], date: str) -> str:
+    all_files: set[str] = set()
+    for c in commits:
+        all_files.update(c.files)
+
+    touched = _module_summary(sorted(all_files))
+
     commits_text = "\n\n".join(
-        f"- {c.message}\n  Arquivos: {', '.join(c.files) if c.files else 'nenhum'}"
+        f"commit: {c.message}\nchanged: {_module_summary(c.files)}"
         for c in commits
     )
-    return _PROMPT_TEMPLATE.format(date=date, commits_text=commits_text)
+    return _PROMPT_TEMPLATE.format(
+        date=date,
+        commits_text=f"Modules touched today: {touched}\n\n{commits_text}",
+    )
 
 
 def _summarize_ollama(prompt: str, model: str) -> str:
