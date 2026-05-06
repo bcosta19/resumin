@@ -48,19 +48,19 @@ def _summarize_openai(prompt: str, model: str) -> str:
 
 
 def _summarize_gemini(prompt: str, model: str) -> str:
-    import google.generativeai as genai
+    from google import genai
     api_key = os.environ.get("GEMINI_API_KEY")
     if not api_key:
         raise RuntimeError("Defina a variável de ambiente GEMINI_API_KEY")
-    genai.configure(api_key=api_key)
-    response = genai.GenerativeModel(model).generate_content(prompt)
+    client = genai.Client(api_key=api_key)
+    response = client.models.generate_content(model=model, contents=prompt)
     return response.text
 
 
 _BACKENDS = {
     "ollama": (_summarize_ollama, "llama3.2:1b"),
     "openai": (_summarize_openai, "gpt-4o-mini"),
-    "gemini": (_summarize_gemini, "gemini-1.5-flash"),
+    "gemini": (_summarize_gemini, "gemini-2.0-flash"),
 }
 
 
