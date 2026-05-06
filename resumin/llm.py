@@ -9,8 +9,7 @@ Abaixo estão os commits feitos em {date}. Para cada commit há a mensagem e os 
 
 {commits_text}
 
-Gere um resumo em PORTUGUÊS BRASILEIRO do que foi feito nesse dia de trabalho, \
-independentemente do idioma das mensagens de commit. \
+Gere um resumo do que foi feito nesse dia de trabalho, no mesmo idioma das mensagens de commit. \
 Seja objetivo, agrupe tarefas relacionadas e destaque o que foi mais relevante. \
 Use tópicos (bullet points). Não mencione hashes de commit."""
 
